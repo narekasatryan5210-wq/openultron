@@ -984,11 +984,32 @@ MemoryConfig = StorageConfig
 
 
 @dataclass(slots=True)
+class RufloConfig:
+    """Ruflo agent-orchestration MCP server (``[tools.mcp.ruflo]``).
+
+    When enabled, Ultron starts Ruflo's MCP server over stdio and exposes a
+    curated set of its swarm/agent/task/memory tools as ``ruflo_*`` tools.
+    See ``ultron.mcp.ruflo`` and docs/integrations/ruflo.md.
+    """
+
+    enabled: bool = False
+    version: str = "3.88.0"  # npm version used for install / npx
+    command: str = ""  # explicit launcher (path to ruflo or ruflo.js); "" = auto
+    workdir: str = ""  # Ruflo's state dir; "" = <ultron home>/ruflo
+    provider: str = "omniroute"  # omniroute | ollama | inherit
+    model: str = ""  # agent model; "" = provider default
+    base_url: str = ""  # OpenAI-compatible base URL; "" = provider default
+    tools: str = "core"  # "core", "all", or a comma list of Ruflo tool names
+    timeout_seconds: float = 300.0
+
+
+@dataclass(slots=True)
 class MCPConfig:
     """MCP (Model Context Protocol) settings."""
 
     enabled: bool = True
     servers: str = ""  # JSON list of MCP server configs
+    ruflo: RufloConfig = field(default_factory=RufloConfig)
 
 
 _MAX_EXTERNAL_JSON_BYTES = 4 * 1024 * 1024
@@ -2374,6 +2395,12 @@ max_facts = 1000              # cap on stored facts
 [tools.mcp]
 enabled = true
 
+# Ruflo multi-agent orchestration (needs Node.js 20+; `ultron ruflo install`).
+# [tools.mcp.ruflo]
+# enabled = true
+# provider = "omniroute"      # omniroute (free cloud) | ollama (local) | inherit
+# tools = "core"              # core | all | comma list of Ruflo tool names
+
 # [tools.browser]
 # headless = true
 # timeout_ms = 30000
@@ -2545,6 +2572,7 @@ __all__ = [
     "LMStudioEngineConfig",
     "LlamaCppEngineConfig",
     "MCPConfig",
+    "RufloConfig",
     "MLXEngineConfig",
     "MatrixChannelConfig",
     "MattermostChannelConfig",

@@ -57,6 +57,7 @@ Most "personal" assistants send every word you say to someone else's server and 
 - 🆓 **Free cloud brain.** NVIDIA Nemotron + OpenRouter `:free` models through [OmniRoute](https://github.com/cheaper-inference/OmniRoute), with automatic fallback between them.
 - 🏠 **Local fallback.** Any [Ollama](https://ollama.com) model (default `qwen3.5:2b`, runs on a 4 GB GPU).
 - 🧰 **Real tools.** Weather, web search, reminders + morning brief, Google Calendar, Gmail (read + draft), memory, files, clipboard, media keys, open/close apps, browser automation, "what's on my screen".
+- 🐝 **Agent teams with Ruflo (optional).** Say *"get a team to plan my trip"* and a [Ruflo](https://github.com/ruvnet/ruflo) swarm of agents (researcher, planner, reviewer) works it through on your free or local models. No Anthropic key needed. `ultron ruflo install` sets it up ([guide](docs/user-guide/ruflo.md)).
 - 📱 **Telegram bot.** Text or voice notes in, voice replies out, locked to your own chat.
 - 🛡️ **Safety built in.** Secret/OTP/card redaction before anything reaches a model, approval gates on side effects, an action log, CSRF + DNS-rebinding protection.
 - 🧪 **The whole OpenJarvis framework.** Agents, skills, presets, memory backends, evals and the learning loop are all still here via the `ultron` CLI.

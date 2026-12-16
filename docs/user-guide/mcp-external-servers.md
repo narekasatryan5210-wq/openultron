@@ -72,10 +72,18 @@ Each server object supports the following fields:
 | `args`           | list of strings| No       | Arguments passed to the stdio command.                   |
 | `include_tools`  | list of strings| No       | Whitelist of tool names to import. Only these tools are loaded. |
 | `exclude_tools`  | list of strings| No       | Blacklist of tool names to skip. All other tools are loaded. |
+| `env`            | object         | No       | Stdio only: environment variables set on top of Ultron's own. A `null` value removes that variable from the server's environment. |
+| `cwd`            | string         | No       | Stdio only: working directory for the server process.     |
+| `timeout_seconds`| number         | No       | Stdio only: how long to wait for each response (default 600). |
+| `tool_prefix`    | string         | No       | Prepended to each tool name agents see, to avoid clashing with built-in tools. Calls still use the server's names, and so do `include_tools`/`exclude_tools`. |
+| `description_cut`| list of strings| No       | Each marker ends a tool description where it first appears (to drop boilerplate a server writes for other clients). |
 
 *Either `url` or `command` must be provided. If neither is set, the server is skipped with a warning.
 
 When both `include_tools` and `exclude_tools` are specified, the whitelist is applied first, then the blacklist filters the result.
+
+Ruflo's multi-agent server has its own config section, `[tools.mcp.ruflo]`,
+which fills these fields in for you: see [Ruflo Agent Swarms](ruflo.md).
 
 ## Examples
 

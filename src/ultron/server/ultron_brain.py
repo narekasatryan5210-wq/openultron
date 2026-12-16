@@ -417,6 +417,10 @@ _GUARD_BUGBOUNTY = (
     "asks the user first), bugbounty_findings and bugbounty_report. Only ever test hosts the user put in scope; "
     "the tools refuse anything out of scope, and you never submit a report automatically. "
 )
+_GUARD_RUFLO = (
+    "For a bigger thinking job (a plan, research brief, comparison or write-up), or when the user asks "
+    "for a team, agents or a swarm, use ruflo_team with the full goal; say what it returned. "
+)
 _GUARD_OUTRO = (
     "You can change your own code: when the user wants something added, changed or fixed in "
     "Ultron itself (a button, the desktop app, the HUD, your voice, your tools, how you behave), "
@@ -458,12 +462,19 @@ def _bugbounty_enabled() -> bool:
     return not _env_disabled("ULTRON_DISABLE_BUGBOUNTY")
 
 
+def _ruflo_enabled() -> bool:  # opt-in: [tools.mcp.ruflo] enabled, or ULTRON_RUFLO=1
+    from ultron.server import ruflo_team
+
+    return ruflo_team.enabled()
+
+
 def _guard_prompt() -> str:
     return (
         _GUARD_INTRO
         + (_GUARD_DESKTOP if desktop_control_enabled() else "")
         + _GUARD_CORE_TOOLS
         + (_GUARD_BUGBOUNTY if _bugbounty_enabled() else "")
+        + (_GUARD_RUFLO if _ruflo_enabled() else "")
         + _GUARD_OUTRO
     )
 
@@ -495,6 +506,10 @@ def _modules() -> tuple[Any, ...]:
         from ultron.server import bugbounty
 
         modules.append(bugbounty)
+    if _ruflo_enabled():
+        from ultron.server import ruflo_team
+
+        modules.append(ruflo_team)
     return tuple(modules)
 
 
