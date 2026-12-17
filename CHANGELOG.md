@@ -10,6 +10,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+**Ruflo agent swarms** (`src/ultron/mcp/ruflo.py`, `src/ultron/server/ruflo_team.py`).
+Ultron can start [Ruflo](https://github.com/ruvnet/ruflo)'s MCP server and use its
+multi-agent orchestration. By voice, `ruflo_team` hands a bigger job ("get a team to
+plan my trip") to a swarm of agents that each work on it in turn, then reads you
+the answer. For `ultron ask`/`chat`/`serve`, 17 `ruflo_*` swarm, agent, task and
+memory tools are added. Ruflo's agents run on OmniRoute's free combo or local
+Ollama, never on a cloud key Ultron didn't choose, and keep their state in
+`~/.openjarvis/ruflo`. Off by default: `ultron ruflo install` sets it up, and
+`ultron ruflo status`, `tools` and `team` check it. Stdio MCP servers can now take
+`env`, `cwd`, `timeout_seconds`, `tool_prefix` and `description_cut`.
+
 **Vision mode.** Press **Vision mode** (under the core or the eye in the top bar) or
 say "Ultron, vision mode", and your webcam fills the HUD. Show Ultron anything and
 ask: calories in your food, whether the chicken is cooked, how your makeup looks,

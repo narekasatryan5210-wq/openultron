@@ -506,30 +506,22 @@ class SystemBuilder:
         else:
             tools = []
 
-        if config.tools.mcp.enabled and config.tools.mcp.servers:
-            try:
-                from ultron.core.config import resolve_mcp_servers
+        from ultron.mcp.loader import configured_servers
 
-                server_list = resolve_mcp_servers(
-                    config.tools.mcp.servers,
-                    config._config_dir,
+        for server_cfg in configured_servers(config.tools.mcp, config._config_dir):
+            try:
+                external_tools = self._discover_external_mcp(server_cfg)
+                self._mcp_tools.extend(external_tools)
+                if tool_names:
+                    external_tools = [
+                        t for t in external_tools if t.spec.name in tool_names
+                    ]
+                tools.extend(external_tools)
+            except Exception as exc:
+                logger.warning(
+                    "Failed to discover external MCP tools: %s",
+                    exc,
                 )
-                for server_cfg in server_list:
-                    try:
-                        external_tools = self._discover_external_mcp(server_cfg)
-                        self._mcp_tools.extend(external_tools)
-                        if tool_names:
-                            external_tools = [
-                                t for t in external_tools if t.spec.name in tool_names
-                            ]
-                        tools.extend(external_tools)
-                    except Exception as exc:
-                        logger.warning(
-                            "Failed to discover external MCP tools: %s",
-                            exc,
-                        )
-            except (OSError, UnicodeError, ValueError, TypeError) as exc:
-                logger.warning("Failed to parse MCP server config: %s", exc)
 
         return tools
 
@@ -688,23 +680,14 @@ class SystemBuilder:
         import json
 
         from ultron.mcp.client import MCPClient
-        from ultron.mcp.transport import StdioTransport, StreamableHTTPTransport
-        from ultron.tools.mcp_adapter import MCPToolProvider
+        from ultron.mcp.loader import build_transport, discover_server_tools
 
         cfg = json.loads(server_cfg) if isinstance(server_cfg, str) else server_cfg
         name = cfg.get("name", "<unnamed>")
-        url = cfg.get("url")
-        # Bearer token from config — needed by authenticated MCP servers
-        # like Home Assistant. None / empty string skips the header. #461.
-        token = cfg.get("token")
-        command = cfg.get("command", "")
-        args = cfg.get("args", [])
-
-        if url:
-            transport = StreamableHTTPTransport(url=url, token=token)
-        elif command:
-            transport = StdioTransport(command=[command] + args)
-        else:
+        # stdio (command + args, optional env/cwd) or Streamable HTTP (url,
+        # optional bearer token, e.g. Home Assistant, #461).
+        transport = build_transport(cfg)
+        if transport is None:
             logger.warning(
                 "MCP server '%s' has neither 'url' nor 'command' — skipping",
                 name,
@@ -735,15 +718,7 @@ class SystemBuilder:
 
         self._mcp_clients.append(client)
 
-        provider = MCPToolProvider(client)
-        discovered = provider.discover()
-
-        include_tools = set(cfg.get("include_tools", []))
-        exclude_tools = set(cfg.get("exclude_tools", []))
-        if include_tools:
-            discovered = [t for t in discovered if t.spec.name in include_tools]
-        if exclude_tools:
-            discovered = [t for t in discovered if t.spec.name not in exclude_tools]
+        discovered = discover_server_tools(client, cfg)
 
         logger.info(
             "Discovered %d tools from MCP server '%s'",
