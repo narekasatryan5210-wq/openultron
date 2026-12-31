@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Truck load dispatcher</title>
+<meta name="claude:search" content="A trucking dispatch board and trailer load planner. Assign freight to trucks on a weekly timeline, get ranked truck suggestions, and see scheduling, equipment and driver warnings. A trailer view packs pallets by delivery order and estimates axle weights. Steel, black and red control-room look. Also known as a TMS, fleet scheduler or load optimizer.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--panel:light-dark(#fff,#22272b);--ink:light-dark(#111416,#f2f4f5);--mut:light-dark(#48535b,#aab5bd);--line:light-dark(#b3bdc5,#3b444b);--red:light-dark(#cf1c11,#ff6a5e);--redbg:light-dark(#fde3e0,#4a1d1a);--solid:light-dark(#111416,#f2f4f5);--on:light-dark(#fff,#111416);--mid:light-dark(#8797a3,#5f6f7b);--s1:light-dark(#fff,#f2f4f5);--s2:light-dark(#9fb1be,#8ba0af);--s3:light-dark(#566a78,#546a79);--s4:light-dark(#1c2226,#2c353b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:"Inter Tight",Inter,sans-serif;font-weight:700;line-height:1.1;margin:0}
+h1{font-size:24px}h2{font-size:32px}h3{font-size:19px}p{margin:0}
+.wrap{max-width:1400px;margin:auto;padding:0 max(16px,2.5vw)}
+header{background:#111416;color:#fff}
+header .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:6px 24px;padding-block:8px}
+nav{display:flex;flex-wrap:wrap;gap:2px;flex:1}
+nav a{color:#c9d1d7;text-decoration:none;padding:10px 12px;min-height:44px;border-bottom:3px solid transparent;font-weight:500}
+nav a[aria-current]{color:#fff;border-color:#e8251a}
+button,.btn{font:600 15px Inter,sans-serif;min-height:44px;padding:8px 14px;border:1px solid var(--mid);border-radius:4px;background:var(--panel);color:var(--ink);cursor:pointer}
+button.pri{background:var(--solid);color:var(--on);border-color:var(--solid)}
+button.red{color:var(--red)}header button.pri{background:#d92015;border-color:#d92015;color:#fff}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+input,select,textarea{font:16px Inter,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--mid);border-radius:4px;min-height:44px;padding:8px 10px;width:100%}
+input[type=checkbox]{width:22px;min-height:22px;height:22px;accent-color:var(--red);margin:0}
+input[type=range]{padding:0;border:0;background:none;accent-color:var(--red)}
+#note{background:var(--solid);color:var(--on)}#note .wrap{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding-block:8px;font-size:15px}#note span{flex:1 1 280px}
+main.wrap{padding-block:20px 56px}
+.row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}.row>.grow{flex:1 1 200px}
+.mut{color:var(--mut);font-size:14px}.bad{color:var(--red);font-weight:600}
+.panel{background:var(--panel);border-radius:6px;padding:16px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:1px;background:var(--line);border-radius:6px;overflow:hidden;margin:16px 0}
+.stats div{background:var(--panel);padding:10px 14px}.stats .big{font-size:28px;display:block}
+.scroll{overflow-x:auto}
+.board{background:var(--panel);border-radius:6px}
+.grid{min-width:800px}
+.gr{display:grid;grid-template-columns:150px minmax(0,1fr);border-top:1px solid var(--line)}
+.gr:first-child{border:0}
+.who{position:sticky;left:0;z-index:3;background:var(--panel);padding:8px 10px;border-right:1px solid var(--line);font-size:14px;line-height:1.35}
+.who b{font-size:16px;display:block}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}.days span{padding:8px;font-size:14px;border-left:1px solid var(--line)}.days span:first-child{border:0}
+.days .now{font-weight:600;color:var(--red)}
+.track{position:relative;background:repeating-linear-gradient(90deg,transparent 0 calc(100%/7 - 1px),var(--line) calc(100%/7 - 1px) calc(100%/7))}
+.track.over{background-color:var(--bg);outline:2px dashed var(--red);outline-offset:-3px}
+.nowl{position:absolute;top:0;bottom:0;width:2px;background:var(--red);z-index:1;pointer-events:none}
+.bar{position:absolute;height:46px;min-height:0;padding:4px 7px;text-align:left;overflow:hidden;font-size:13px;line-height:1.35;font-weight:500;white-space:nowrap;text-overflow:ellipsis;z-index:2;border-radius:3px}
+.bar b{display:block}.bar.Dispatched,.bar.Loaded{background:var(--solid);color:var(--on)}.bar.Delivered,.bar.Invoiced{background:var(--bg);color:var(--mut)}
+.bar.alert{border:2px solid var(--red);background:var(--redbg);color:var(--ink)}
+.open{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:10px;margin:10px 0 24px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 12px;text-align:left;font-weight:400;font-size:14px;line-height:1.45;cursor:grab}
+.card b{font-size:16px}.card .top{display:flex;justify-content:space-between;gap:8px}
+ul{list-style:none;margin:10px 0 0;padding:0}.iss li{border-top:1px solid var(--line)}
+.iss button:not([data-a=pick]){display:block;width:100%;border:0;background:none;text-align:left;font-weight:400;padding:10px 0}
+table{width:100%;border-collapse:collapse;font-size:15px}th{text-align:left;font-size:14px;color:var(--mut);font-weight:500}th,td{padding:8px 8px 8px 0;border-top:1px solid var(--line);vertical-align:top}thead th{border:0}
+td button{min-height:36px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px;margin-top:16px}
+svg{display:block;width:100%}
+.ax{margin-top:12px}.ax div{height:12px;background:var(--bg);border-radius:2px;overflow:hidden}.ax i{display:block;height:100%;background:var(--solid)}.ax.ov i{background:var(--red)}.ax p{display:flex;justify-content:space-between;gap:8px;font-size:15px}
+dialog{width:min(780px,calc(100vw - 16px));max-height:calc(100dvh - 16px);border:0;border-radius:8px;background:var(--panel);color:var(--ink);padding:0;overflow:auto}
+dialog::backdrop{background:#000a}
+dialog form{padding:18px}
+.f{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));gap:12px;margin:14px 0}
+label{font-size:14px;font-weight:500;display:block}label.c{display:flex;gap:8px;align-items:center;min-height:44px}
+.item{display:grid;grid-template-columns:2fr repeat(5,1fr);gap:8px;padding:10px 0;border-top:1px solid var(--line)}.item .end{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center}
+.foot{position:sticky;bottom:0;background:var(--panel);border-top:1px solid var(--line);padding:12px 18px;margin:16px -18px -18px;display:flex;flex-wrap:wrap;gap:8px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#111416;color:#fff;border:1px solid #59646c;border-radius:6px;padding:8px 8px 8px 16px;display:flex;gap:12px;align-items:center;z-index:9;width:max-content;max-width:calc(100vw - 24px)}#toast[hidden]{display:none}#toast button{background:none;color:#fff}
+@media(max-width:600px){nav{order:3;flex:1 0 100%}nav a{padding-inline:10px}header h1{flex:1;font-size:21px}.gr{grid-template-columns:104px minmax(0,1fr)}.item{grid-template-columns:repeat(3,1fr)}.item label:first-child{grid-column:1/-1}h2{font-size:27px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-top:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mut)}}
+</style></head><body>
+<header><div class="wrap"><h1>Truck load dispatcher</h1><nav id="nav"><a href="#board">Board</a><a href="#trailer">Trailer</a><a href="#loads">Loads</a><a href="#fleet">Fleet</a></nav><button class="pri" data-a="edit" data-k="loads">New load</button></div></header>
+<div id="note" role="status"><div class="wrap"><span>Opening your board…</span></div></div>
+<main class="wrap" id="main"></main>
+<datalist id="cities"></datalist>
+<dialog id="dlg" aria-label="Edit"></dialog>
+<div id="toast" role="status" hidden></div>
+<script>
+{
+const $=i=>document.getElementById(i),H=36e5,D=24*H;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const n0=n=>Math.round(+n||0).toLocaleString('en-US'),usd=n=>'$'+n0(n),num=v=>Math.max(0,+v||0);
+const p2=n=>String(n).padStart(2,'0');
+const iso=d=>`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}T${p2(d.getHours())}:${p2(d.getMinutes())}`;
+const T=s=>new Date(s).getTime(),when=s=>new Date(s).toLocaleString('en-US',{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+const addD=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const monday=d=>{const x=new Date(d);x.setHours(0,0,0,0);return addD(x,-((x.getDay()+6)%7))};
+
+/* ---- Reference data. Lengths in inches, weights in pounds. ----
+   a / b: front and rear support points measured from the cargo nose.
+   e: typical empty axle weights; lim: legal or common axle limits. */
+const TYPES={
+ dry:{n:"53 ft dry van",L:630,W:100,H:108,max:45000,a:36,b:516,slide:[456,540],semi:1,e:[11000,13500,10000],lim:[12000,34000,34000],gross:80000},
+ reefer:{n:"53 ft reefer",L:624,W:97,H:102,max:43000,a:36,b:516,slide:[456,540],semi:1,e:[11200,14300,11500],lim:[12000,34000,34000],gross:80000},
+ flat:{n:"48 ft flatbed",L:576,W:102,H:102,max:47000,a:36,b:480,semi:1,e:[11000,12500,8500],lim:[12000,34000,34000],gross:80000},
+ box:{n:"26 ft box truck",L:312,W:97,H:97,max:10000,a:-50,b:215,e:[7500,7700],lim:[12000,19000],gross:26000}};
+const ST=['Booked','Dispatched','Loaded','Delivered','Invoiced'];
+const CITY={};
+`Albuquerque, NM|35.08|-106.65;Atlanta, GA|33.75|-84.39;Baltimore, MD|39.29|-76.61;Birmingham, AL|33.52|-86.8;Boise, ID|43.62|-116.2;Boston, MA|42.36|-71.06;Buffalo, NY|42.89|-78.88;Charlotte, NC|35.23|-80.84;Chicago, IL|41.88|-87.63;Cincinnati, OH|39.1|-84.51;Cleveland, OH|41.5|-81.69;Columbus, OH|39.96|-83;Dallas, TX|32.78|-96.8;Denver, CO|39.74|-104.99;Des Moines, IA|41.59|-93.62;Detroit, MI|42.33|-83.05;El Paso, TX|31.76|-106.49;Fresno, CA|36.74|-119.79;Houston, TX|29.76|-95.37;Indianapolis, IN|39.77|-86.16;Jacksonville, FL|30.33|-81.66;Kansas City, MO|39.1|-94.58;Laredo, TX|27.51|-99.51;Las Vegas, NV|36.17|-115.14;Little Rock, AR|34.75|-92.29;Los Angeles, CA|34.05|-118.24;Louisville, KY|38.25|-85.76;Memphis, TN|35.15|-90.05;Miami, FL|25.76|-80.19;Milwaukee, WI|43.04|-87.91;Minneapolis, MN|44.98|-93.27;Nashville, TN|36.16|-86.78;New Orleans, LA|29.95|-90.07;New York, NY|40.71|-74.01;Newark, NJ|40.74|-74.17;Oakland, CA|37.8|-122.27;Oklahoma City, OK|35.47|-97.52;Omaha, NE|41.26|-95.93;Ontario, CA|34.06|-117.65;Orlando, FL|28.54|-81.38;Philadelphia, PA|39.95|-75.17;Phoenix, AZ|33.45|-112.07;Pittsburgh, PA|40.44|-80;Portland, OR|45.52|-122.68;Raleigh, NC|35.78|-78.64;Reno, NV|39.53|-119.81;Richmond, VA|37.54|-77.44;Sacramento, CA|38.58|-121.49;Salt Lake City, UT|40.76|-111.89;San Antonio, TX|29.42|-98.49;San Diego, CA|32.72|-117.16;Savannah, GA|32.08|-81.09;Seattle, WA|47.61|-122.33;Spokane, WA|47.66|-117.43;St. Louis, MO|38.63|-90.2;Tampa, FL|27.95|-82.46;Tucson, AZ|32.22|-110.97;Tulsa, OK|36.15|-95.99`.split(';').forEach(s=>{const[a,b,c]=s.split('|');CITY[a.toLowerCase()]=[a,+b,+c]});
+$('cities').innerHTML=Object.values(CITY).map(c=>`<option value="${c[0]}">`).join('');
+const cityOf=s=>CITY[String(s||'').trim().toLowerCase()];
+/* Road miles estimated as straight-line distance plus 18%. null = city not in the list. */
+function dist(a,b){const p=cityOf(a),q=cityOf(b);if(!p||!q)return a&&a===b?0:null;const r=Math.PI/180,h=Math.sin((q[1]-p[1])*r/2)**2+Math.cos(p[1]*r)*Math.cos(q[1]*r)*Math.sin((q[2]-p[2])*r/2)**2;return Math.round(7918*Math.asin(Math.sqrt(h))*1.18)}
+/* Elapsed hours for a solo driver: 50 mph, 30 min break per 8 h driving, 10 h rest per 11 h driving. */
+const hours=mi=>{const d=mi/50,k=Math.max(0,d-.001);return d+Math.floor(k/8)*.5+Math.floor(k/11)*10};
+
+/* ---- Packing ----
+   Freight goes in nose first, last delivery first. The front line only moves toward the
+   doors, so freight for an earlier stop is never trapped behind a later one. */
+const wtOf=l=>(l.items||[]).reduce((s,i)=>s+num(i.qty)*num(i.wt),0),qtyOf=l=>(l.items||[]).reduce((s,i)=>s+num(i.qty),0);
+function packOnce(units,t,stacking){
+ const sky=new Array(t.W).fill(0),stacks=[],out=[];let mom=0;
+ for(const u of units){
+  if(stacking&&u.stack){const s=stacks.find(s=>s.stop===u.stop&&s.ok&&s.h+u.h<=t.H&&u.wt<=s.top.wt&&((u.l<=s.tl&&u.w<=s.tw)||(u.w<=s.tl&&u.l<=s.tw)));
+   if(s){const r=!(u.l<=s.tl&&u.w<=s.tw),l=r?u.w:u.l,w=r?u.l:u.w;s.units.push({...u,l,w,z:s.h});s.h+=u.h;s.wt+=u.wt;s.tl=l;s.tw=w;s.top=u;mom+=u.wt*(s.y+s.w/2-t.W/2);continue}}
+  let best=null;
+  if(u.h<=t.H)for(const[l,w]of[[u.l,u.w],[u.w,u.l]]){if(w>t.W)continue;
+   const ys=new Set([0,t.W-w]);for(let i=1;i<t.W;i++)if(sky[i]!==sky[i-1]){if(i+w<=t.W)ys.add(i);if(i-w>=0)ys.add(i-w)}
+   stacks.forEach(s=>{if(s.y+s.w+w<=t.W)ys.add(s.y+s.w)});
+   for(const y of ys){let x=0;for(let i=y;i<y+w;i++)if(sky[i]>x)x=sky[i];if(x+l>t.L)continue;
+    const m=Math.abs(mom+u.wt*(y+w/2-t.W/2));if(!best||x+l<best.e||(x+l===best.e&&m<best.m))best={x,y,l,w,e:x+l,m}}}
+  if(!best){out.push(u);continue}
+  for(let i=best.y;i<best.y+best.w;i++)sky[i]=best.e;
+  mom+=u.wt*(best.y+best.w/2-t.W/2);
+  stacks.push({x:best.x,y:best.y,l:best.l,w:best.w,tl:best.l,tw:best.w,h:u.h,wt:u.wt,stop:u.stop,ok:u.stack,top:u,units:[{...u,l:best.l,w:best.w,z:0}]});
+ }
+ return{stacks,out,end:Math.max(0,...sky),mom,stacking}}
+function pack(loads,t){
+ const units=[];loads.forEach((l,si)=>(l.items||[]).forEach(i=>{for(let k=0;k<Math.min(400,num(i.qty));k++)units.push({name:i.name,stop:si+1,l:Math.max(1,Math.ceil(num(i.l))),w:Math.max(1,Math.ceil(num(i.w))),h:Math.max(1,num(i.h)),wt:num(i.wt),stack:!!i.stack})}));
+ units.sort((a,b)=>b.stop-a.stop||b.l*b.w-a.l*a.w||b.wt-a.wt);
+ let r=packOnce(units,t,false);if(r.out.length){const q=packOnce(units,t,true);if(q.out.length<r.out.length)r=q}
+ r.wt=0;let mx=0;r.stacks.forEach(s=>{r.wt+=s.wt;mx+=s.wt*(s.x+s.l/2)});r.cg=r.wt?mx/r.wt:0;r.total=units.length;return r}
+function axles(r,t,gap,tan){const b=t.slide?tan:t.b,rear=r.wt?r.wt*(r.cg+gap-t.a)/(b-t.a):0,front=r.wt-rear;
+ const v=t.semi?[t.e[0]+front*.03,t.e[1]+front*.97,t.e[2]+rear]:[t.e[0]+front,t.e[1]+rear];
+ return v.map((w,i)=>({n:(t.semi?['Steer','Drives','Trailer tandem']:['Front axle','Rear axle'])[i],w,lim:t.lim[i],over:w>t.lim[i]}))}
+/* Freight stays against the nose unless moving it back is what gets an axle under its limit.
+   Aims for 3% below each limit, since the weights are estimates. */
+function balance(r,t){let best=null;const[lo,hi]=t.slide||[t.b,t.b];
+ for(let g=0;g<=t.L-r.end;g+=6)for(let b=lo;b<=hi;b+=6){const x=axles(r,t,g,b),o=x.reduce((s,a)=>s+Math.max(0,a.w/a.lim-.97),0),m=(o?1e4+o*1e5:0)+g+Math.max(...x.slice(-2).map(a=>a.w/a.lim));if(!best||m<best.m)best={m,gap:g,tan:b}}
+ return best||{gap:0,tan:t.b}}
+
+/* ---- State and storage ---- */
+const S={trucks:{},drivers:{},loads:{}},KS=Object.keys(S);
+let db=null,mode='wait',view='board',week=monday(new Date()),trip='',q='',filt='',dlg=null,A={trips:[],iss:{},ofLoad:{}},undo=null,queue=Promise.resolve(),pending=0,tt,bt;
+const LS='truck-dispatcher-v1';
+const list=k=>Object.values(S[k]).sort((a,b)=>k==='loads'?(a.pu<b.pu?-1:a.pu>b.pu?1:0):String(a.name).localeCompare(String(b.name),undefined,{numeric:true}));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+function toast(m,u){$('toast').innerHTML=`<span>${esc(m)}</span>${u?'<button data-a="undo">Undo</button>':'<button data-a="hush" aria-label="Dismiss">Close</button>'}`;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,7000)}
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(S));return true}catch{toast('Not saved: this browser is blocking storage.');return false}}
+function write(ch){
+ if(mode==='db')for(const[k,id,v]of ch){pending++;queue=queue.then(()=>v?db.doc(k+'/'+id).set(v):db.doc(k+'/'+id).delete()).catch(e=>toast('Not saved: '+(e?.message||'the change was refused')+'. Reload to see what is stored.')).then(()=>{if(!--pending)sync()})}
+ if(mode==='local')saveLocal()}
+/* ch: [collection, id, new value or null] */
+function commit(ch,msg){
+ if(mode==='wait'){toast('Still opening your saved data. Try again in a moment.');return false}
+ undo=ch.map(([k,id])=>[k,id,S[k][id]||null]);
+ for(const[k,id,v]of ch)v?S[k][id]=v:delete S[k][id];
+ write(ch);render();if(msg)toast(msg,true);return true}
+function sample(){
+ const m=monday(new Date()),at=(d,h)=>iso(new Date(addD(m,d).setHours(h,0,0,0))),yr=new Date().getFullYear();
+ const dr=[['d1','Maria Lopez','555-0101',1,yr+2],['d2','Sam Whitaker','555-0102',0,yr+1],['d3','Dee Carter','555-0103',1,yr+3],['d4','Chris Nolan','555-0104',0,yr+2]];
+ const tr=[['t1','101','dry','d1','Chicago, IL'],['t2','102','reefer','d2','Fresno, CA'],['t3','103','flat','d3','San Antonio, TX'],['t4','104','dry','','Nashville, TN'],['t5','201','box','d4','Columbus, OH']];
+ const I=(name,qty,l,w,h,wt,stack)=>({name,qty,l,w,h,wt,stack:!!stack});
+ const L=[
+ ['1041','Lakeside Foods','Chicago, IL','Dallas, TX',0,8,2,9,2650,'dry','t1',0,0,[I('Canned goods',22,48,40,52,1750)]],
+ ['1042','Redline Tools','Dallas, TX','Atlanta, GA',2,15,4,10,2250,'dry','t1',1,0,[I('Tool pallets',10,48,40,60,1400)]],
+ ['1043','Bluebonnet Paper','Dallas, TX','Birmingham, AL',2,17,3,20,1380,'dry','t1',1,0,[I('Paper rolls',8,48,40,48,1500,1)]],
+ ['1044','Valley Produce','Fresno, CA','Denver, CO',1,6,3,8,4100,'reefer','t2',0,0,[I('Citrus',24,48,40,72,1600)]],
+ ['1045','Front Range Dairy','Denver, CO','Kansas City, MO',3,14,4,16,1900,'reefer','t2',0,0,[I('Cheese',18,48,40,56,1900)]],
+ ['1046','Gulf Steel','Houston, TX','Memphis, TN',1,7,2,12,2050,'flat','t3',0,0,[I('Steel bundles',6,240,24,18,6500,1)]],
+ ['1047','Buckeye Appliance','Columbus, OH','Pittsburgh, PA',2,7,2,15,780,'box','t5',0,0,[I('Washers',18,30,30,42,190,1)]],
+ ['1048','Peachtree Chemical','Atlanta, GA','Charlotte, NC',4,8,4,18,1150,'dry','t4',0,1,[I('Drums on pallets',14,48,40,44,2100)]],
+ ['1049','Summit Outdoor','Kansas City, MO','Chicago, IL',4,18,5,18,1600,'any','',0,0,[I('Camping gear',26,48,40,70,620,1)]],
+ ['1050','Delta Millwork','Memphis, TN','Nashville, TN',3,8,3,16,900,'flat','',0,0,[I('Timber packs',10,96,48,36,2800,1)]],
+ ['1051','Harbor Seafood','Savannah, GA','Miami, FL',4,20,5,16,2400,'reefer','',0,0,[I('Frozen fish',20,48,40,66,1850)]]];
+ KS.forEach(k=>S[k]={});
+ dr.forEach(([id,name,phone,haz,y])=>S.drivers[id]={id,name,phone,haz:!!haz,lic:y+'-06-30'});
+ tr.forEach(([id,name,type,driver,at])=>S.trucks[id]={id,name,type,driver,at,off:false});
+ L.forEach(([ref,cust,from,to,a,b,c,d,rate,equip,truck,partial,haz,items])=>{const pu=at(a,b),de=at(c,d),now=Date.now();S.loads['l'+ref]={id:'l'+ref,ref,cust,from,to,pu,de,rate,miles:dist(from,to),equip,truck,partial:!!partial,haz:!!haz,items,notes:'',status:!truck?'Booked':T(de)<now?'Delivered':T(pu)<now?'Loaded':a<4?'Dispatched':'Booked'}})}
+function note(){
+ const w={wait:'Opening your board…',demo:'Sample fleet, made up so you can try things. Changes here are not saved yet.',err:'Your saved data did not load. Reload the page to try again; nothing has been changed.'}[mode];
+ $('note').hidden=!w;if(w)$('note').innerHTML=`<div class="wrap"><span>${w}</span>${mode==='demo'?'<button data-a="keep">Keep the sample</button><button data-a="fresh">Start with my own fleet</button>':''}</div>`}
+let store='local',got={};
+/* Live rows wait until this page's own saves have landed */
+function sync(){if(mode!=='db'||pending)return;KS.forEach(k=>S[k]={...got[k]});render()}
+function setMode(m){mode=m;note();render()}
+async function boot(){
+ const local=()=>{store='local';let d=null;try{d=JSON.parse(localStorage.getItem(LS))}catch{}if(d){KS.forEach(k=>S[k]=d[k]||{});setMode('local')}else{sample();setMode('demo')}};
+ if(!window.claude?.use)return local();
+ db=await window.claude.use('db').catch(()=>null);if(!db)return local();
+ store='db';let failed=0;
+ const timer=setTimeout(()=>{if(mode==='wait')setMode('err')},10000);
+ const fail=()=>{if(failed++)return;clearTimeout(timer);if(mode==='wait')setMode('err');else toast('Live updates stopped. Reload to reconnect.')};
+ for(const k of[...KS,'meta'])try{db.collection(k).onSnapshot(s=>{
+  if(s.metadata?.fromCache&&!got[k]&&!s.docs.length)return;
+  got[k]={};s.docs.forEach(d=>got[k][d.id]=k==='meta'?d.data():{...d.data(),id:d.id});
+  if(mode==='demo'&&!Object.keys(got[k]).length)return;
+  if(!KS.concat('meta').every(x=>got[x]))return;
+  clearTimeout(timer);
+  if(KS.concat('meta').some(x=>Object.keys(got[x]).length)){
+   if(mode==='db')sync();else{KS.forEach(x=>S[x]={...got[x]});setMode('db')}
+  }else if(mode==='wait'||mode==='err'){sample();setMode('demo')}else sync()
+ },fail)}catch{fail()}}
+function begin(keep){if(!keep)KS.forEach(k=>S[k]={});mode=store;undo=null;
+ if(mode==='db')write([['meta','app',{started:iso(new Date())}],...KS.flatMap(k=>list(k).map(v=>[k,v.id,v]))]);else saveLocal();
+ if(!keep)location.hash='fleet';setMode(mode)}
+
+/* ---- Trips and checks ----
+   Loads on one truck whose times overlap share the trailer and form one trip. */
+function analyze(){
+ const iss={},ofLoad={},trips=[],add=(l,t)=>(iss[l.id]=iss[l.id]||[]).push(t);
+ for(const t of list('trucks')){
+  let cur=null,prev=null;const mine=list('loads').filter(l=>l.truck===t.id);
+  const own=[];for(const l of mine){if(cur&&T(l.pu)<cur.end){cur.loads.push(l);cur.end=Math.max(cur.end,T(l.de))}else own.push(cur={truck:t,loads:[l],end:T(l.de)})}
+  for(const c of own){
+   c.id=c.loads[0].id;c.start=T(c.loads[0].pu);c.drops=[...c.loads].sort((a,b)=>T(a.de)-T(b.de));
+   const ev=c.loads.flatMap(l=>[[T(l.pu),l.from],[T(l.de),l.to]]).sort((a,b)=>a[0]-b[0]);
+   let m=0;if(c.loads.length>1)for(let i=1;i<ev.length;i++){const d=dist(ev[i-1][1],ev[i][1]);m=d==null||m==null?null:m+d}
+   c.miles=c.loads.length>1&&m!=null?m:c.loads.reduce((s,l)=>s+num(l.miles),0);
+   c.empty=dist(prev?prev.drops.at(-1).to:t.at,c.loads[0].from);
+   const ty=TYPES[t.type]||TYPES.dry;c.type=ty;c.pack=pack(c.drops,ty);
+   const pl=c.loads[0].plan||{};if(!c.loads[0].plan)Object.assign(pl,balance(c.pack,ty));c.gap=Math.min(num(pl.gap),Math.max(0,ty.L-c.pack.end));c.tan=ty.slide?Math.min(ty.slide[1],Math.max(ty.slide[0],num(pl.tan)||ty.b)):ty.b;
+   c.ax=axles(c.pack,ty,c.gap,c.tan);
+   const f=c.loads[0],dr=S.drivers[t.driver];
+   if(c.loads.some(l=>!ST.slice(3).includes(l.status))){
+    if(c.loads.length>1){const full=c.loads.find(l=>!l.partial);if(full)add(full,`Truck ${t.name} is double-booked: this is a full-truck load that overlaps another`)}
+    if(!dr)add(f,`Truck ${t.name} has no driver`);if(t.off)add(f,`Truck ${t.name} is out of service`);
+    if(prev&&c.empty!=null){const need=hours(c.empty)+1,have=(c.start-prev.end)/H;if(need>have)add(f,`Truck ${t.name} can't reach pickup in time: about ${Math.ceil(need)} h needed after the last drop, ${Math.floor(have)} h available`)}
+    if(c.pack.out.length)add(f,`${c.pack.out.length} of ${c.pack.total} pieces don't fit in the ${ty.n}`);
+    const w=c.loads.reduce((s,l)=>s+wtOf(l),0);
+    if(w>ty.max)add(f,`Cargo is ${n0(w-ty.max)} lb over the ${ty.n} limit`);
+    else{const o=c.ax.filter(a=>a.over);if(o.length)add(f,`${o.map(a=>a.n+' '+n0(a.w-a.lim)+' lb over').join(', ')}. Open the trailer plan to balance it`)}
+    for(const l of c.loads){if(l.equip!=='any'&&l.equip!==t.type)add(l,`Needs a ${TYPES[l.equip]?.n}, truck ${t.name} is a ${ty.n}`);
+     if(l.haz&&dr&&!dr.haz)add(l,`Hazmat load, but ${dr.name} has no hazmat endorsement`);
+     if(dr?.lic&&dr.lic<l.de.slice(0,10))add(l,`${dr.name}'s license expires before delivery`)}
+   }
+   c.loads.forEach(l=>ofLoad[l.id]=c);trips.push(c);prev=c}}
+ for(const l of list('loads'))if(!ST.slice(3).includes(l.status)){const need=hours(num(l.miles))+1,have=(T(l.de)-T(l.pu))/H;if(need>have)add(l,`Delivery is too tight for one driver: about ${Math.ceil(need)} h needed, ${Math.floor(have)} h scheduled`)}
+ A={trips,iss,ofLoad}}
+function rank(l){return list('trucks').filter(t=>t.id!==l.truck).map(t=>{
+  const others=list('loads').filter(x=>x.truck===t.id&&x.id!==l.id),ty=TYPES[t.type],why=[];
+  if(l.equip!=='any'&&l.equip!==t.type)why.push('wrong trailer');if(t.off)why.push('out of service');
+  const ov=others.filter(x=>T(x.pu)<T(l.de)&&T(l.pu)<T(x.de));if(ov.length&&!(l.partial&&ov.every(x=>x.partial)))why.push('busy then');
+  const grp=[...ov,l].sort((a,b)=>T(a.de)-T(b.de));if(grp.reduce((s,x)=>s+wtOf(x),0)>ty.max)why.push('too heavy');else if(pack(grp,ty).out.length)why.push('does not fit');
+  const dr=S.drivers[t.driver];if(!dr)why.push('no driver');else if(l.haz&&!dr.haz)why.push('driver lacks hazmat');
+  const p=others.filter(x=>T(x.de)<=T(l.pu)).sort((a,b)=>T(b.de)-T(a.de))[0],e=dist(p?p.to:t.at,l.from);
+  if(p&&e!=null&&hours(e)+1>(T(l.pu)-T(p.de))/H)why.push('arrives late');
+  const x=others.filter(x=>T(x.pu)>=T(l.de)).sort((a,b)=>T(a.pu)-T(b.pu))[0],e2=x&&dist(l.to,x.from);if(e2!=null&&hours(e2)+1>(T(x.pu)-T(l.de))/H)why.push('misses its next pickup');
+  return{t,why,e}}).sort((a,b)=>a.why.length-b.why.length||(a.e??9999)-(b.e??9999))}
+
+/* ---- Views ---- */
+const V={
+board(){
+ const end=addD(week,7),ws=week.getTime(),span=end-ws,inW=l=>T(l.pu)<end&&T(l.de)>ws,now=Date.now();
+ const open=list('loads').filter(l=>!l.truck),wk=list('loads').filter(l=>T(l.pu)>=ws&&T(l.pu)<end),tr=A.trips.filter(c=>c.start>=ws&&c.start<end);
+ const rev=wk.reduce((s,l)=>s+num(l.rate),0),as=tr.reduce((s,c)=>s+c.loads.reduce((a,l)=>a+num(l.rate),0),0),mi=tr.reduce((s,c)=>s+c.miles,0),em=tr.reduce((s,c)=>s+(c.empty||0),0);
+ const days=[...Array(7)].map((_,i)=>addD(week,i)),td=new Date().toDateString();
+ const pct=t=>(t-ws)/span*100;
+ const rows=list('trucks').map(t=>{const lanes=[];const bars=list('loads').filter(l=>l.truck===t.id&&inW(l)).map(l=>{let k=lanes.findIndex(e=>e<=T(l.pu));if(k<0)k=lanes.length;lanes[k]=T(l.de);const a=Math.max(0,pct(T(l.pu))),b=Math.min(100,pct(T(l.de)));
+   return`<button class="bar ${esc(l.status)} ${A.iss[l.id]?'alert':''}" draggable="true" data-drag="${esc(l.id)}" data-a="edit" data-k="loads" data-id="${esc(l.id)}" style="left:${a}%;width:${Math.max(3,b-a)}%;top:${8+k*52}px" title="${esc(l.ref+' '+l.from+' to '+l.to+' · '+l.status)}"><b>${esc(l.to)}</b>${esc(l.ref)} ${esc(l.cust)}</button>`}).join('');
+  return`<div class="gr"><div class="who"><b>Truck ${esc(t.name)}</b>${esc(S.drivers[t.driver]?.name)||'<span class="bad">No driver</span>'}<br><span class="mut">${esc(TYPES[t.type]?.n)}</span></div><div class="track" data-drop="${esc(t.id)}" style="min-height:${Math.max(76,16+lanes.length*52)}px">${now>ws&&now<end?`<i class="nowl" style="left:${pct(now)}%"></i>`:''}${bars}</div></div>`}).join('');
+ const is=list('loads').flatMap(l=>(A.iss[l.id]||[]).map(m=>[l,m]));
+ return`<div class="row"><h2 class="grow">${week.toLocaleDateString('en-US',{month:'short',day:'numeric'})} to ${addD(week,6).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}</h2><button data-a="week" data-n="-7">Previous</button><button data-a="week" data-n="0">This week</button><button data-a="week" data-n="7">Next</button></div>
+ <div class="stats"><div><span class="big ${open.length?'bad':''}">${open.length}</span>loads need a truck</div><div><span class="big">${usd(as)}</span>assigned of ${usd(rev)} booked</div><div><span class="big">${mi+em?'$'+(as/(mi+em)).toFixed(2):'–'}</span>per mile, empty included</div><div><span class="big">${mi+em?Math.round(em/(mi+em)*100)+'%':'–'}</span>empty miles (${n0(em)} of ${n0(mi+em)})</div></div>
+ <div class="board scroll">${rows?`<div class="grid"><div class="gr"><div class="who">Truck</div><div class="days">${days.map(d=>`<span class="${d.toDateString()===td?'now':''}">${d.toLocaleDateString('en-US',{weekday:'short',day:'numeric'})}</span>`).join('')}</div></div>${rows}</div>`:`<div class="panel"><h3>Add your first truck</h3><p style="margin:8px 0 12px">Each truck gets a row here, and you place loads on it.</p><button class="pri" data-a="edit" data-k="trucks">Add truck</button></div>`}</div>
+ <p class="mut" style="margin:8px 0 24px">Black is dispatched or loaded, white is booked, grey is delivered, red needs attention. Drag a load onto a truck, or open it to assign.</p>
+ <div class="row" data-drop=""><h3>Waiting for a truck</h3><span class="mut">Drop a load here to take it off its truck</span></div>
+ <div class="open" data-drop="">${open.map(l=>`<button class="card" draggable="true" data-drag="${esc(l.id)}" data-a="edit" data-k="loads" data-id="${esc(l.id)}"><span class="top"><b>${esc(l.from)} to ${esc(l.to)}</b><b>${usd(l.rate)}</b></span>${esc(l.ref)} ${esc(l.cust)}<br>${when(l.pu)}<br><span class="mut">${n0(l.miles)} mi · ${n0(wtOf(l))} lb · ${l.equip==='any'?'any trailer':esc(TYPES[l.equip]?.n)}</span></button>`).join('')||'<p class="panel">Every load has a truck.</p>'}</div>
+ <div class="panel"><h3>${is.length?is.length+(is.length>1?' problems':' problem')+' to fix':'No problems found'}</h3><ul class="iss">${is.map(([l,m])=>`<li><button data-a="edit" data-k="loads" data-id="${esc(l.id)}"><b>Load ${esc(l.ref)}</b> ${esc(m)}</button></li>`).join('')}</ul></div>`},
+trailer(){
+ if(!A.trips.length)return`<div class="panel"><h2>No trips to plan yet</h2><p style="margin:10px 0">Put a load on a truck and its trailer plan appears here.</p><a href="#board">Go to the board</a></div>`;
+ let c=A.trips.find(c=>c.id===trip)||A.trips.find(c=>c.loads.length>1&&c.end>Date.now())||A.trips.find(c=>c.end>Date.now())||A.trips.at(-1);trip=c.id;
+ const t=c.type,w=c.loads.reduce((s,l)=>s+wtOf(l),0),r=c.pack;
+ return`<div class="row"><h2 class="grow">Truck ${esc(c.truck.name)} trailer plan</h2><label class="grow">Trip<select id="trip">${A.trips.map(x=>`<option value="${esc(x.id)}" ${x===c?'selected':''}>Truck ${esc(x.truck.name)}, ${new Date(x.start).toLocaleDateString('en-US',{month:'short',day:'numeric'})}: ${esc(x.loads.map(l=>l.ref).join(' + '))}</option>`).join('')}</select></label></div>
+ <div class="panel scroll" style="margin-top:16px"><div style="min-width:560px"><svg id="rig" role="img" aria-label="Side and top view of the loaded trailer"></svg></div></div>
+ ${r.out.length?`<p class="panel bad" style="margin-top:12px">${r.out.length} of ${r.total} pieces don't fit: ${esc([...new Set(r.out.map(u=>u.name))].join(', '))}. Use a second truck or a larger trailer.</p>`:''}
+ <div class="two"><div class="panel"><h3>Weight</h3><div id="axl"></div>
+  <p style="margin-top:14px"><label for="gap">Space left at the nose: <span id="gapv"></span></label><input type="range" id="gap" min="0" max="${Math.max(0,Math.floor((t.L-r.end)/6)*6)}" step="6" value="${c.gap}"></p>
+  ${t.slide?`<p><label for="tan">Trailer tandem position: <span id="tanv"></span></label><input type="range" id="tan" min="${t.slide[0]}" max="${t.slide[1]}" step="6" value="${c.tan}"></p>`:''}
+  <button class="pri" data-a="balance">Balance the axles</button><p class="mut" style="margin-top:10px">Estimates from typical empty weights. Confirm on a scale before you drive, and brace freight if there is space at the nose.</p></div>
+ <div class="panel"><h3>Unloading order</h3><table class="stack"><thead><tr><th>Stop</th><th>Deliver to</th><th>Pieces</th><th>Weight</th></tr></thead><tbody>${c.drops.map((l,i)=>`<tr><td data-l="Stop"><b>${i+1}</b></td><td data-l="Deliver to">${esc(l.to)}<br><span class="mut">${esc(l.ref)} ${esc(l.cust)}, ${when(l.de)}</span></td><td data-l="Pieces">${n0(qtyOf(l))}</td><td data-l="Weight">${n0(wtOf(l))} lb</td></tr>`).join('')}</tbody></table>
+  <p style="margin-top:12px">${n0(w)} of ${n0(t.max)} lb. Floor used: ${Math.round(r.stacks.reduce((s,k)=>s+k.l*k.w,0)/(t.L*t.W)*100)}%, ${((t.L-r.end)/12).toFixed(1)} ft free.${r.stacking?' Some freight is stacked to make it fit.':''}</p>
+  <p class="mut" style="margin-top:8px">Stop 1 is nearest the doors, so nothing has to be moved to reach it.</p></div></div>`},
+loads(){return`<div class="row"><h2 class="grow">Loads</h2><input id="q" class="grow" type="search" style="flex:1 1 200px;width:auto" placeholder="Search customer, city or number" aria-label="Search loads" value="${esc(q)}"><select id="filt" aria-label="Status" style="width:auto"><option value="">All statuses</option>${['No truck',...ST].map(s=>`<option ${s===filt?'selected':''}>${s}</option>`).join('')}</select></div><div class="panel" style="margin-top:16px"><table class="stack"><thead><tr><th>Load</th><th>Route</th><th>Pickup</th><th>Delivery</th><th>Rate</th><th>Truck</th><th>Status</th></tr></thead><tbody id="lt"></tbody></table></div>`},
+fleet(){return`<div class="two" style="margin-top:0"><section class="panel"><div class="row"><h2 class="grow">Trucks</h2><button data-a="edit" data-k="trucks">Add truck</button></div><table class="stack" style="margin-top:12px"><thead><tr><th>Truck</th><th>Trailer</th><th>Driver</th><th>Starts from</th></tr></thead><tbody>${list('trucks').map(t=>`<tr><td data-l="Truck"><button data-a="edit" data-k="trucks" data-id="${esc(t.id)}">${esc(t.name)}</button></td><td data-l="Trailer">${esc(TYPES[t.type]?.n)}${t.off?'<br><span class="bad">Out of service</span>':''}</td><td data-l="Driver">${esc(S.drivers[t.driver]?.name)||'<span class="bad">None</span>'}</td><td data-l="Starts from">${esc(t.at)}</td></tr>`).join('')||'<tr><td colspan="4">No trucks yet. Add one to start a board.</td></tr>'}</tbody></table></section>
+ <section class="panel"><div class="row"><h2 class="grow">Drivers</h2><button data-a="edit" data-k="drivers">Add driver</button></div><table class="stack" style="margin-top:12px"><thead><tr><th>Driver</th><th>Phone</th><th>License expires</th><th>Hazmat</th></tr></thead><tbody>${list('drivers').map(d=>`<tr><td data-l="Driver"><button data-a="edit" data-k="drivers" data-id="${esc(d.id)}">${esc(d.name)}</button></td><td data-l="Phone">${esc(d.phone)}</td><td data-l="Expires" class="${d.lic&&d.lic<iso(new Date()).slice(0,10)?'bad':''}">${esc(d.lic)||'Not set'}</td><td data-l="Hazmat">${d.haz?'Yes':'No'}</td></tr>`).join('')||'<tr><td colspan="4">No drivers yet.</td></tr>'}</tbody></table></section></div>`}};
+function drawLoads(){const el=$('lt');if(!el)return;const s=q.trim().toLowerCase();
+ el.innerHTML=list('loads').filter(l=>(!filt||(filt==='No truck'?!l.truck:l.status===filt))&&(!s||[l.ref,l.cust,l.from,l.to,S.trucks[l.truck]?.name].join(' ').toLowerCase().includes(s))).map(l=>`<tr><td data-l="Load"><button data-a="edit" data-k="loads" data-id="${esc(l.id)}">${esc(l.ref)}</button></td><td data-l="Route">${esc(l.from)} to ${esc(l.to)}<br><span class="mut">${esc(l.cust)}, ${n0(l.miles)} mi</span>${A.iss[l.id]?`<br><span class="bad">${A.iss[l.id].length} to fix</span>`:''}</td><td data-l="Pickup">${when(l.pu)}</td><td data-l="Delivery">${when(l.de)}</td><td data-l="Rate">${usd(l.rate)}</td><td data-l="Truck">${esc(S.trucks[l.truck]?.name)||'<span class="bad">None</span>'}</td><td data-l="Status">${esc(l.status)}</td></tr>`).join('')||'<tr><td colspan="7">No loads match.</td></tr>'}
+function drawRig(){
+ const svg=$('rig'),c=A.trips.find(c=>c.id===trip);if(!svg||!c)return;
+ const t=c.type,W=svg.clientWidth||560,x0=t.semi?200:110,tot=t.L+x0+12,k=W/tot,gap=+$('gap').value,tan=$('tan')?+$('tan').value:t.b,ax=axles(c.pack,t,gap,tan);
+ const X=v=>(v+x0)*k,sH=t.H*k,top=14,fl=top+sH,wr=20*k,wy=fl+26*k,pt=wy+wr+58,fills=['','--s1','--s2','--s3','--s4'],F=s=>`var(${fills[Math.min(4,s)]})`,tx=s=>s>2?'#fff':'#111416',ink='var(--ink)';
+ const R=(x,y,w,h,a)=>`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(0,w).toFixed(1)}" height="${Math.max(0,h).toFixed(1)}" ${a}/>`,wh=x=>`<circle cx="${X(x)}" cy="${wy}" r="${wr}" fill="#111416" stroke="var(--mid)" stroke-width="2"/><circle cx="${X(x)}" cy="${wy}" r="${wr*.42}" fill="var(--s2)"/>`;
+ let o='';
+ const cabB=wy-4*k,cr=X(t.semi?-28:-6),cl=X(t.semi?-190:-100),ct=fl-(t.semi?90:62)*k;
+ o+=`<path d="M${cr} ${cabB}V${ct}H${cr-(t.semi?80:50)*k}L${cr-(t.semi?100:64)*k} ${ct+38*k}L${cl} ${ct+50*k}V${cabB}Z" fill="#c9231a"/><path d="M${cr-(t.semi?50:28)*k} ${ct+8*k}h${-(t.semi?27:20)*k}l${-(t.semi?17:12)*k} ${30*k}h${(t.semi?44:32)*k}z" fill="#dbe6ec"/>`;
+ o+=R(X(t.semi?-60:-20),fl,(t.L+(t.semi?60:20))*k,8*k,'fill="var(--mid)"');
+ o+=R(X(0),top,t.L*k,sH,`fill="var(--bg)" stroke="${ink}" stroke-width="1.5" ${t===TYPES.flat?'stroke-dasharray="5 5"':''}`);
+ [...c.pack.stacks].sort((a,b)=>a.y-b.y).forEach(s=>s.units.forEach(u=>o+=R(X(s.x+gap),fl-(u.z+u.h)*k,u.l*k,u.h*k,`fill="${F(s.stop)}" stroke="var(--mid)"`)));
+ const ps=t.semi?[t.a-26-0,t.a+26,tan-25,tan+25,-152]:[t.a,t.b];ps.forEach(x=>o+=wh(x));
+ const axx=t.semi?[-152,t.a,tan]:[t.a,t.b];
+ ax.forEach((a,i)=>o+=`<text x="${Math.max(48,X(axx[i]))}" y="${wy+wr+18}" text-anchor="middle" font-size="14" font-weight="600" fill="${a.over?'var(--red)':ink}">${n0(a.w)} lb</text>`);
+ const tH=t.W*k;
+ o+=`<text x="${X(0)-8}" y="${pt+tH/2+5}" text-anchor="end" font-size="14" fill="${ink}">Nose</text>`+R(X(0),pt,t.L*k,tH,`fill="var(--bg)" stroke="${ink}" stroke-width="1.5"`);
+ c.pack.stacks.forEach(s=>{const w=s.l*k,h=s.w*k;o+=R(X(s.x+gap),pt+s.y*k,w,h,`fill="${F(s.stop)}" stroke="var(--mid)"`);if(w>20&&h>18)o+=`<text x="${X(s.x+gap)+w/2}" y="${pt+s.y*k+h/2+5}" text-anchor="middle" font-size="14" font-weight="600" fill="${tx(s.stop)}">${s.stop}${s.units.length>1&&w>34?' ×'+s.units.length:''}</text>`});
+ o+=`<text x="${X(t.L)}" y="${pt+tH+18}" text-anchor="end" font-size="14" fill="${ink}">Doors</text><text x="${X(0)}" y="${pt+tH+18}" font-size="14" fill="${ink}">From above, numbered by stop</text>`;
+ const hh=pt+tH+26;svg.setAttribute('viewBox',`0 0 ${W} ${hh}`);svg.style.height=hh+'px';svg.innerHTML=o;
+ const g=ax.reduce((s,a)=>s+a.w,0);
+ $('axl').innerHTML=[...ax,{n:'Gross',w:g,lim:t.gross,over:g>t.gross}].map(a=>`<div class="ax ${a.over?'ov':''}" style="height:auto;background:none"><p><span>${a.n}</span><span class="${a.over?'bad':''}">${n0(a.w)} of ${n0(a.lim)} lb</span></p><div><i style="width:${Math.min(100,a.w/a.lim*100)}%"></i></div></div>`).join('');
+ $('gapv').textContent=(gap/12).toFixed(1)+' ft';if($('tan'))$('tanv').textContent=((tan-t.a)/12).toFixed(1)+' ft from kingpin'}
+const rigRO=new ResizeObserver(()=>drawRig());
+function render(){analyze();
+ for(const a of $('nav').children)a.hash==='#'+view?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
+ if(mode==='wait'||mode==='err'){$('main').innerHTML='';return}
+ const f=document.activeElement?.id,sel=f==='q'?$('q').selectionStart:0,sc=document.querySelector('.board')?.scrollLeft;
+ $('main').innerHTML=V[view]();if(view==='loads')drawLoads();if(sc&&document.querySelector('.board'))document.querySelector('.board').scrollLeft=sc;
+ rigRO.disconnect();if($('rig')){drawRig();rigRO.observe($('rig'))}
+ if(f&&$('main').contains($(f))){$(f).focus();if(f==='q')$('q').setSelectionRange(sel,sel)}}
+
+/* ---- Editing ---- */
+const blank={loads:()=>{const d=new Date();d.setMinutes(0,0,0);const a=addD(d,1);a.setHours(8);const b=addD(a,1);b.setHours(16);const m=Math.max(1000,...list('loads').map(l=>parseInt(l.ref)||0));return{ref:String(m+1),cust:'',from:'',to:'',pu:iso(a),de:iso(b),rate:'',miles:'',equip:'any',truck:'',partial:false,haz:false,status:'Booked',notes:'',items:[{name:'Pallets',qty:10,l:48,w:40,h:48,wt:1000,stack:false}]}},trucks:()=>({name:'',type:'dry',driver:'',at:'',off:false}),drivers:()=>({name:'',phone:'',lic:'',haz:false})};
+const fi=(n,l,t='text',x='')=>`<label>${l}<input id="f-${n}" name="${n}" type="${t}" value="${esc(dlg.v[n])}" ${x}></label>`,ck=(n,l)=>`<label class="c"><input id="f-${n}" name="${n}" type="checkbox" ${dlg.v[n]?'checked':''}>${l}</label>`,se=(n,l,o)=>`<label>${l}<select id="f-${n}" name="${n}">${o.map(([v,x])=>`<option value="${esc(v)}" ${v===dlg.v[n]?'selected':''}>${esc(x)}</option>`).join('')}</select></label>`;
+function drawDlg(){
+ const{k,id,v}=dlg,sc=$('dlg').scrollTop,one={loads:'load',trucks:'truck',drivers:'driver'}[k];let b='';
+ const ty=Object.entries(TYPES).map(([a,t])=>[a,t.n]);
+ if(k==='drivers')b=`<div class="f">${fi('name','Name','text','required')}${fi('phone','Phone','tel')}${fi('lic','License expires','date')}${ck('haz','Hazmat endorsement')}</div>`;
+ if(k==='trucks')b=`<div class="f">${fi('name','Truck number','text','required')}${se('type','Trailer',ty)}${se('driver','Driver',[['','No driver'],...list('drivers').map(d=>[d.id,d.name])])}${fi('at','Starts from','text','list="cities" placeholder="City, ST"')}${ck('off','Out of service')}</div>`;
+ if(k==='loads'){
+  const is=id&&A.iss[id];
+  b=`${is?`<ul class="bad">${is.map(m=>`<li>${esc(m)}</li>`).join('')}</ul>`:''}<div class="f">${fi('ref','Load number','text','required')}${fi('cust','Customer','text','required')}${fi('rate','Rate ($)','number','min="0" step="any"')}${se('status','Status',ST.map(s=>[s,s]))}${fi('from','Pickup city','text','required list="cities" placeholder="City, ST"')}${fi('to','Delivery city','text','required list="cities" placeholder="City, ST"')}${fi('pu','Pickup time','datetime-local','required')}${fi('de','Delivery time','datetime-local','required')}${fi('miles','Miles (estimated)','number','min="0" step="any"')}${se('equip','Trailer needed',[['any','Any trailer'],...ty])}${se('truck','Truck',[['','No truck yet'],...list('trucks').map(t=>[t.id,t.name+(S.drivers[t.driver]?', '+S.drivers[t.driver].name:'')])])}</div><div class="row">${ck('partial','Partial load, can share the trailer')}${ck('haz','Hazmat')}</div>
+  <div id="best"></div>
+  <h3 style="margin-top:16px">Cargo</h3><p class="mut">Inches, and pounds per piece</p>
+  ${v.items.map((it,i)=>`<div class="item">${[['name','Item','text'],['qty','Pieces'],['l','Length'],['w','Width'],['h','Height'],['wt','Weight']].map(([n,l,t])=>`<label>${l}<input id="i-${i}-${n}" data-i="${i}" name="${n}" type="${t||'number'}" ${t?'':`min="${n==='wt'?0:1}" ${n==='qty'?'max="400" step="1"':'step="any"'} required`} value="${esc(it[n])}"></label>`).join('')}<div class="end"><label class="c"><input type="checkbox" id="i-${i}-stack" data-i="${i}" name="stack" ${it.stack?'checked':''}>Can be stacked</label><button type="button" data-a="rmitem" data-i="${i}">Remove</button></div></div>`).join('')}
+  <div class="row"><button type="button" data-a="additem" data-p="48,40">Add 48×40 pallets</button><button type="button" data-a="additem" data-p="47.25,31.5">Add Euro pallets</button><button type="button" data-a="additem" data-p="36,36">Add other cargo</button></div>
+  <label style="margin-top:14px">Notes<textarea id="f-notes" name="notes" rows="2">${esc(v.notes)}</textarea></label>`}
+ $('dlg').innerHTML=`<form id="form"><div class="row"><h2 class="grow">${id?'Edit':'New'} ${one}</h2><button type="button" data-a="close">Close</button></div>${b}<p id="err" class="bad" role="alert"></p><div class="foot"><button class="pri">Save ${one}</button>${k==='loads'&&id?`${v.truck?'<button type="button" data-a="plan">Trailer plan</button>':''}<button type="button" data-a="msg">Copy driver message</button><button type="button" data-a="dup">Duplicate</button>`:''}${id?`<button type="button" class="red" data-a="del">Delete</button>`:''}</div></form>`;
+ if(!$('dlg').open)$('dlg').showModal();$('dlg').scrollTop=sc;drawBest()}
+function drawBest(){const el=$('best');if(!el)return;const v=dlg.v;if(v.truck||!v.from||!v.to||!(T(v.de)>T(v.pu))){el.innerHTML='';return}
+ el.innerHTML=`<h3 style="margin-top:14px">Best trucks for this load</h3><ul class="iss">${rank({...v,id:dlg.id}).slice(0,3).map(r=>`<li class="row" style="padding:6px 0"><span class="grow"><b>${esc(r.t.name)}</b> ${esc(S.drivers[r.t.driver]?.name)}<br><span class="mut">${r.e==null?'Distance to pickup unknown':n0(r.e)+' empty miles to pickup'}</span>${r.why.length?` <span class="bad">${esc(r.why.join(', '))}</span>`:''}</span><button type="button" data-a="pick" data-id="${esc(r.t.id)}">Choose</button></li>`).join('')||'<li>Add a truck in Fleet first.</li>'}</ul>`}
+function openDlg(k,id,v){dlg={k,id,v:structuredClone(v||(id&&S[k][id])||blank[k]())};if(k==='loads'&&!dlg.v.items)dlg.v.items=[];drawDlg()}
+function closeDlg(){dlg=null;$('dlg').close()}
+$('dlg').addEventListener('close',()=>dlg=null);
+$('dlg').addEventListener('input',e=>{if(!dlg)return;const el=e.target,n=el.name,val=el.type==='checkbox'?el.checked:el.value;if(!n)return;
+ if(el.dataset.i!=null)dlg.v.items[el.dataset.i][n]=val;else dlg.v[n]=val;
+ if(n==='from'||n==='to'){const d=dist(dlg.v.from,dlg.v.to);if(d!=null){dlg.v.miles=d;$('f-miles').value=d}}
+ clearTimeout(bt);bt=setTimeout(()=>dlg&&drawBest(),120)});
+$('dlg').addEventListener('submit',e=>{e.preventDefault();if(!dlg)return;const{k,v}=dlg,id=dlg.id||uid(),bad=m=>{$('err').textContent=m};
+ if(k==='loads'){if(!(T(v.de)>T(v.pu)))return bad('Delivery must be after pickup.');
+  if(v.status!=='Booked'&&!v.truck)return bad('Choose a truck before changing the status.');
+  v.rate=num(v.rate);v.miles=num(v.miles);v.items.forEach(i=>['qty','l','w','h','wt'].forEach(n=>i[n]=num(i[n])));['from','to'].forEach(n=>v[n]=cityOf(v[n])?.[0]||v[n].trim())}
+ if(k==='trucks')v.at=cityOf(v.at)?.[0]||v.at.trim();
+ const ch=[[k,id,{...v,id}]];
+ if(k==='trucks'&&v.driver)list('trucks').forEach(t=>{if(t.id!==id&&t.driver===v.driver)ch.push(['trucks',t.id,{...t,driver:''}])});
+ if(commit(ch,'Saved'))closeDlg()});
+function assign(id,truck){const l=S.loads[id];if(!l||l.truck===truck)return;commit([['loads',id,{...l,truck,status:truck?l.status:'Booked'}]],truck?`Load ${l.ref} is on truck ${S.trucks[truck].name}`:`Load ${l.ref} is off its truck`)}
+const saveplan=(g,b)=>{const c=A.trips.find(c=>c.id===trip);const l=c.loads[0];commit([['loads',l.id,{...l,plan:{gap:g,tan:b}}]],'Trailer plan saved')};
+const act={
+ edit:d=>openDlg(d.k,d.id),close:closeDlg,hush:()=>$('toast').hidden=true,keep:()=>begin(true),fresh:()=>begin(false),
+ undo(){if(!undo)return;const u=undo;commit(u);undo=null;toast('Undone')},
+ week:d=>{week=+d.n?addD(week,+d.n):monday(new Date());render()},
+ additem:d=>{const[l,w]=d.p.split(',');dlg.v.items.push({name:l==='36'?'Crates':'Pallets',qty:1,l:+l,w:+w,h:48,wt:500,stack:false});drawDlg()},
+ rmitem:d=>{dlg.v.items.splice(+d.i,1);drawDlg()},
+ pick:d=>{dlg.v.truck=d.id;drawDlg()},
+ plan:()=>{trip=A.ofLoad[dlg.id]?.id||'';closeDlg();location.hash='trailer';if(view==='trailer')render()},
+ dup:()=>{const v={...dlg.v,truck:'',status:'Booked',ref:blank.loads().ref};delete v.id;delete v.plan;openDlg('loads',null,v)},
+ del:()=>{const{k,id}=dlg,ch=[[k,id,null]];if(k==='trucks')list('loads').forEach(l=>l.truck===id&&ch.push(['loads',l.id,{...l,truck:'',status:ST.indexOf(l.status)>2?l.status:'Booked'}]));if(k==='drivers')list('trucks').forEach(t=>t.driver===id&&ch.push(['trucks',t.id,{...t,driver:''}]));if(commit(ch,'Deleted'))closeDlg()},
+ async msg(){const l=dlg.v,t=S.trucks[l.truck],s=[`Load ${l.ref} for ${l.cust}`,t?`Truck ${t.name}${S.drivers[t.driver]?', '+S.drivers[t.driver].name:''}`:'',`Pickup: ${l.from}, ${when(l.pu)}`,`Delivery: ${l.to}, ${when(l.de)}`,`${n0(l.miles)} miles, ${n0(qtyOf(l))} pieces, ${n0(wtOf(l))} lb${l.haz?', HAZMAT':''}`,l.notes].filter(Boolean).join('\n');
+  try{await navigator.clipboard.writeText(s);$('err').textContent='';document.querySelector('[data-a=msg]').textContent='Copied'}catch{$('f-notes').value=dlg.v.notes=s;$('err').textContent='Copying was blocked, so the message is in Notes for you to copy.'}},
+ balance(){const c=A.trips.find(c=>c.id===trip),b=balance(c.pack,c.type);saveplan(b.gap,b.tan);const o=A.trips.find(c=>c.id===trip).ax.filter(a=>a.over);if(o.length)toast('Best balance found, but an axle is still over. Take some weight off.',true)}};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)act[b.dataset.a](b.dataset)});
+$('main').addEventListener('input',e=>{const i=e.target.id;if(i==='q'){q=e.target.value;drawLoads()}if(i==='gap'||i==='tan')drawRig()});
+$('main').addEventListener('change',e=>{const i=e.target.id;if(i==='filt'){filt=e.target.value;drawLoads()}if(i==='trip'){trip=e.target.value;render()}if(i==='gap'||i==='tan')saveplan(+$('gap').value,$('tan')?+$('tan').value:0)});
+let drag='';
+document.addEventListener('dragstart',e=>{const b=e.target.closest?.('[data-drag]');if(b){drag=b.dataset.drag;e.dataTransfer.setData('text/plain',drag);e.dataTransfer.effectAllowed='move'}});
+document.addEventListener('dragover',e=>{const z=e.target.closest?.('[data-drop]');document.querySelectorAll('.over').forEach(x=>x!==z&&x.classList.remove('over'));if(z&&drag){e.preventDefault();z.classList.add('over')}});
+document.addEventListener('drop',e=>{const z=e.target.closest?.('[data-drop]');if(z&&drag){e.preventDefault();assign(drag,z.dataset.drop)}drag=''});
+document.addEventListener('dragend',()=>{drag='';document.querySelectorAll('.over').forEach(x=>x.classList.remove('over'))});
+const route=()=>{const h=location.hash.slice(1);view=V[h]?h:'board';render()};
+addEventListener('hashchange',route);
+/* Keep open work across a page update */
+const hot=window.claude?.hot;
+hot?.snapshot(()=>({dlg,week:week.getTime(),trip,q,filt,demo:mode==='demo'?S:null}));
+const start=d=>{if(d?.week)week=new Date(d.week);trip=d?.trip||'';q=d?.q||'';filt=d?.filt||'';route();boot().then(()=>{if(d?.demo&&mode==='demo'){Object.assign(S,d.demo);render()}});if(d?.dlg){dlg=d.dlg;drawDlg()}};
+hot?.ready?hot.ready(start):start(hot?.data);
+}
+</script></body></html>
